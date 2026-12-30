@@ -9,6 +9,12 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <meta name="theme-color" content="#05050d">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ClipiT">
+<meta name="application-name" content="ClipiT">
 <style>
 *{box-sizing:border-box}
 :root{--bg:#05050d;--panel:#12121e;--cyan:#00e5ff;--mag:#ff2ea6;--mut:#a7a7bd}
@@ -548,5 +554,6 @@ $("export").onclick = async () => {
 
 refreshRows();
 </script>
+<script src="/pwa.js" defer></script>
 </body>
 </html>
