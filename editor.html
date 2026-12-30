@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClipiT Editor — Free, No Watermark, On-Device</title>
+<meta name="description" content="Edit video free in your browser: trim, reframe 9:16/1:1/16:9, filters, text and captions, export MP4 with no watermark and no account. Your video never leaves your device.">
+<link rel="icon" href="assets/favicon.ico">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#05050d">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#05050d;--panel:#12121e;--cyan:#00e5ff;--mag:#ff2ea6;--mut:#a7a7bd}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#fff;margin:0;padding:14px 14px 60px;
+background-image:radial-gradient(700px 380px at 15% -5%,rgba(0,229,255,.14),transparent 60%),radial-gradient(700px 380px at 90% 0%,rgba(255,46,166,.13),transparent 60%)}
+.wrap{max-width:860px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header img{height:48px;filter:drop-shadow(0 0 12px rgba(0,229,255,.45)) drop-shadow(0 0 12px rgba(255,46,166,.35))}
+header a{color:var(--mut);text-decoration:none;font-size:14px}
+.sub{color:var(--mut);font-size:13px;margin:2px 0 14px}
+.panel{background:var(--panel);border:1px solid #23233a;border-radius:16px;padding:16px;margin:12px 0}
+.panel h2{font-size:16px;margin:0 0 10px}
+.panel h2 .hint{color:var(--mut);font-weight:400;font-size:13px}
+#drop{border:2px dashed #33334d;border-radius:16px;padding:34px 16px;text-align:center;cursor:pointer}
+#drop.over{border-color:var(--cyan);background:rgba(0,229,255,.06)}
+#drop .big{font-size:20px;font-weight:800}
+#drop p{color:var(--mut);margin:6px 0 0;font-size:14px}
+#stage{margin:0 auto;max-width:100%;background:#000;border-radius:14px;overflow:hidden;display:none}
+#stage video{width:100%;height:100%;object-fit:cover;display:block}
+#fileMeta{color:var(--mut);font-size:13px;margin-top:8px;word-break:break-all}
+button{background:#262633;color:#fff;border:0;border-radius:10px;padding:11px 14px;font-size:15px;margin:3px;cursor:pointer}
+button.sel{background:linear-gradient(90deg,var(--cyan),var(--mag));color:#05050d;font-weight:800}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
+label{font-size:13px;color:#c9c9dc;display:block;margin:12px 0 4px}
+label b{color:var(--cyan)}
+input[type=range]{width:100%;accent-color:var(--mag)}
+input[type=text],textarea,select{background:#262633;color:#fff;border:1px solid #33334d;border-radius:10px;padding:11px;font-size:16px;width:100%}
+textarea{min-height:96px;resize:vertical;font-family:inherit}
+#export{background:linear-gradient(90deg,var(--cyan),var(--mag));color:#05050d;font-weight:800;width:100%;
+padding:17px;font-size:18px;border-radius:14px;box-shadow:0 0 22px rgba(0,229,255,.35);margin:6px 0}
+#status{color:var(--cyan);min-height:24px;font-size:15px;margin:8px 2px}
+#status.err{color:#ff7c7c}
+.bar{height:12px;background:#262633;border-radius:999px;overflow:hidden;display:none}
+.bar>div{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--mag));transition:width .25s}
+#result{display:none;text-align:center}
+#result video{width:100%;max-height:60vh;background:#000;border-radius:14px}
+#dl{display:inline-block;background:linear-gradient(90deg,var(--cyan),var(--mag));color:#05050d;font-weight:800;
+padding:15px 30px;border-radius:999px;text-decoration:none;font-size:17px;margin-top:12px}
+.note{color:var(--mut);font-size:13px}
+.badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;
+border-radius:999px;margin-left:8px;vertical-align:2px;background:rgba(255,46,166,.13);color:#ff7cc4;border:1px solid rgba(255,46,166,.5)}
+details{margin-top:12px}summary{color:var(--mut);cursor:pointer;font-size:13px}
+#log{background:#0a0a14;border:1px solid #23233a;border-radius:10px;padding:10px;font-size:11px;color:#8f8fa8;
+max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a href="./"><img src="assets/logo.png" alt="ClipiT"></a>
+  <a href="./">← What is ClipiT?</a>
+</header>
+<div class="sub">Free AI video editor · no watermark · your video, your rules — editing happens on your device, nothing is uploaded.</div>
+
+<div id="drop" role="button" tabindex="0" aria-label="Upload a video">
+  <div class="big">🎬 Tap to pick a video</div>
+  <p>or drag &amp; drop it here · MP4 / MOV / WebM · best under ~2 min / ~100 MB on web</p>
+  <input type="file" id="file" accept="video/*" class="hidden">
+</div>
+<div id="fileMeta"></div>
+
+<div id="stage"><video id="prev" controls playsinline></video></div>
+
+<div id="controls" class="hidden">
+  <div class="panel">
+    <h2>✂️ Trim <span class="hint">— drag, or use “set from playhead”</span></h2>
+    <label>Start <b id="startLbl">0.0s</b></label>
+    <input type="range" id="trimStart" min="0" max="100" step="0.1" value="0">
+    <label>End <b id="endLbl">0.0s</b></label>
+    <input type="range" id="trimEnd" min="0" max="100" step="0.1" value="100">
+    <div class="row">
+      <button id="setStart" type="button">⏱ Start = playhead</button>
+      <button id="setEnd" type="button">⏱ End = playhead</button>
+      <button id="playTrim" type="button">▶ Preview trim</button>
+    </div>
+    <label>Speed</label>
+    <div class="row" id="speedRow"></div>
+  </div>
+
+  <div class="panel">
+    <h2>📐 Platform / aspect</h2>
+    <div class="row" id="aspectRow"></div>
+    <p class="note">Center-crop reframe. Face-tracking reframe is in the full local version.</p>
+  </div>
+
+  <div class="panel">
+    <h2>🎨 Filter</h2>
+    <div class="row" id="filterRow"></div>
+    <label>Volume <b id="volLbl">100%</b></label>
+    <input type="range" id="volume" min="0" max="150" step="5" value="100">
+  </div>
+
+  <div class="panel">
+    <h2>💬 Title &amp; captions</h2>
+    <label>Title text <span class="note">(shows the whole clip, optional)</span></label>
+    <input type="text" id="titleText" maxlength="90" placeholder="e.g. POV: the pull of the year 🔥">
+    <label>Title position</label>
+    <div class="row" id="titlePosRow"></div>
+    <label>Caption lines <span class="note">— one per line: <b>start-end&nbsp; text</b> (seconds from the trimmed clip start)</span></label>
+    <textarea id="captions" placeholder="0-3 Wait for it…&#10;3-6 There it is!&#10;6-9 Follow for more"></textarea>
+    <div class="row">
+      <button id="capAtPlayhead" type="button">➕ Caption at playhead</button>
+    </div>
+    <p class="note">🤖 <b>Auto captions</b><span class="badge">Full version</span><br>
+    Word-by-word speech-to-text runs in the full local version of ClipiT (Whisper on your
+    computer). On the web, type your lines above — they burn in exactly the same way.
+    Auto-captions are coming to web; we won't fake them in the meantime.</p>
+  </div>
+
+  <button id="export" type="button">⬇ Export MP4 — free, no watermark</button>
+  <div class="bar" id="barWrap"><div id="bar"></div></div>
+  <div id="status" role="status"></div>
+
+  <div class="panel" id="result">
+    <h2>✅ Done — clean MP4, no watermark</h2>
+    <video id="outVideo" controls playsinline></video>
+    <br><a id="dl" download="clipit-export.mp4">⬇ Download MP4</a>
+    <p class="note" id="outMeta"></p>
+  </div>
+
+  <details><summary>Engine log (for troubleshooting)</summary><div id="log"></div></details>
+</div>
+
+<p class="note" style="margin-top:22px">🔒 On-device: your video is processed by FFmpeg.wasm inside this tab and
+never uploaded. First export downloads the ~30 MB engine once, then your browser caches it.
+Long or huge files can run out of memory on phones — shorter clips export fastest.
+Best in Chrome / Edge / Safari 16+.</p>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const state = {
+  file: null, duration: 0, vw: 0, vh: 0,
+  aspect: "9:16", filter: "none", speed: 1, titlePos: "top",
+  ffmpeg: null, engineReady: false, busy: false, outUrl: null,
+};
+
+const ASPECTS = [
+  { id: "9:16", label: "9:16 · TikTok/Reels/Shorts", w: 720,  h: 1280 },
+  { id: "1:1",  label: "1:1 · Square",               w: 720,  h: 720  },
+  { id: "16:9", label: "16:9 · YouTube",             w: 1280, h: 720  },
+  { id: "orig", label: "Original size",              w: 0,    h: 0    },
+];
+/* ffmpeg filter + approximate CSS preview for each look */
+const FILTERS = [
+  { id: "none",  label: "None",  ff: "",                                                              css: "" },
+  { id: "vivid", label: "Vivid", ff: "eq=saturation=1.55:contrast=1.10",                              css: "saturate(1.55) contrast(1.1)" },
+  { id: "pop",   label: "Pop",   ff: "eq=saturation=1.90:contrast=1.20:brightness=0.03",              css: "saturate(1.9) contrast(1.2) brightness(1.03)" },
+  { id: "warm",  label: "Warm",  ff: "colorbalance=rs=0.16:gs=0.05:bs=-0.16,eq=saturation=1.15",       css: "sepia(.35) saturate(1.15)" },
+  { id: "cool",  label: "Cool",  ff: "colorbalance=rs=-0.14:gs=0.02:bs=0.18,eq=saturation=1.10",      css: "hue-rotate(12deg) saturate(1.1)" },
+  { id: "mono",  label: "Mono",  ff: "hue=s=0",                                                       css: "grayscale(1)" },
+  { id: "noir",  label: "Noir",  ff: "hue=s=0,eq=contrast=1.35:brightness=-0.04",                      css: "grayscale(1) contrast(1.35) brightness(.96)" },
+  { id: "fade",  label: "Fade",  ff: "eq=brightness=0.06:saturation=0.72:contrast=0.88",              css: "brightness(1.06) saturate(.72) contrast(.88)" },
+];
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+function fmt(s){ return (Math.round(s * 10) / 10).toFixed(1) + "s"; }
+function setStatus(msg, isErr){
+  const el = $("status"); el.textContent = msg || "";
+  el.classList.toggle("err", !!isErr);
+}
+function logLine(msg){
+  const el = $("log"); el.textContent += msg + "\n";
+  el.scrollTop = el.scrollHeight;
+}
+function setProgress(pct){
+  $("barWrap").style.display = pct == null ? "none" : "block";
+  if (pct != null) $("bar").style.width = Math.max(0, Math.min(100, pct)) + "%";
+}
+
+/* ---------- option button rows ---------- */
+function buildRow(elId, items, getLabel, isSel, onPick){
+  const row = $(elId); row.innerHTML = "";
+  items.forEach(it => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = getLabel(it);
+    if (isSel(it)) b.classList.add("sel");
+    b.onclick = () => { onPick(it); buildRow(elId, items, getLabel, isSel, onPick); };
+    row.appendChild(b);
+  });
+}
+function refreshRows(){
+  buildRow("aspectRow", ASPECTS, a => a.label, a => a.id === state.aspect,
+    a => { state.aspect = a.id; applyStage(); });
+  buildRow("filterRow", FILTERS, f => f.label, f => f.id === state.filter,
+    f => { state.filter = f.id; applyFilterPreview(); });
+  buildRow("speedRow", SPEEDS, s => s + "×", s => s === state.speed,
+    s => { state.speed = s; $("prev").playbackRate = s; });
+  buildRow("titlePosRow", ["top", "center", "bottom"],
+    p => p[0].toUpperCase() + p.slice(1), p => p === state.titlePos,
+    p => { state.titlePos = p; });
+}
+function applyFilterPreview(){
+  const f = FILTERS.find(x => x.id === state.filter);
+  $("prev").style.filter = f ? f.css : "";
+}
+function applyStage(){
+  const stage = $("stage"), a = ASPECTS.find(x => x.id === state.aspect);
+  if (!state.file) return;
+  stage.style.display = "block";
+  if (a.id === "orig" || !state.vw){
+    stage.style.aspectRatio = state.vw && state.vh ? state.vw + "/" + state.vh : "16/9";
+    stage.style.maxHeight = "62vh";
+  } else {
+    stage.style.aspectRatio = a.w + "/" + a.h;
+    stage.style.maxHeight = a.h > a.w ? "68vh" : "52vh";
+    stage.style.width = a.h > a.w ? "min(100%, calc(68vh * " + (a.w / a.h) + "))" : "100%";
+  }
+  if (a.id === "orig") stage.style.width = "100%";
+}
+
+/* ---------- file picking ---------- */
+const drop = $("drop"), fileInput = $("file");
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
+["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+fileInput.addEventListener("change", () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+function loadFile(f){
+  if (!/^video\//.test(f.type) && !/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name)){
+    setStatus("That doesn't look like a video file — pick an MP4, MOV or WebM.", true); return;
+  }
+  if (f.size > 300 * 1024 * 1024){
+    setStatus("That file is over 300 MB — too big for in-browser editing. Trim it down first, or use the full local version.", true); return;
+  }
+  state.file = f;
+  const v = $("prev");
+  if (v.src) URL.revokeObjectURL(v.src);
+  v.src = URL.createObjectURL(f);
+  v.onloadedmetadata = () => {
+    state.duration = isFinite(v.duration) ? v.duration : 0;
+    state.vw = v.videoWidth; state.vh = v.videoHeight;
+    const d = state.duration || 100;
+    for (const id of ["trimStart", "trimEnd"]){
+      $(id).max = d; $(id).step = 0.1;
+    }
+    $("trimStart").value = 0; $("trimEnd").value = d;
+    updateTrimLabels();
+    $("controls").classList.remove("hidden");
+    $("result").style.display = "none";
+    applyStage(); applyFilterPreview();
+    const mb = (f.size / 1048576).toFixed(1);
+    $("fileMeta").textContent = f.name + " · " + mb + " MB · " + state.vw + "×" + state.vh +
+      " · " + fmt(state.duration) +
+      (f.size > 100 * 1048576 || state.duration > 180
+        ? "  ⚠ Large for web editing — export may be slow or run out of memory on phones. A shorter trim helps."
+        : "");
+    setStatus("Loaded. Set your trim, look and text, then Export.");
+  };
+  v.onerror = () => setStatus("Your browser couldn't preview that file (codec?). Export may still work — try it, or convert to MP4 first.", true);
+}
+
+/* ---------- trim ---------- */
+function trimRange(){
+  let s = parseFloat($("trimStart").value) || 0;
+  let e = parseFloat($("trimEnd").value) || state.duration;
+  if (e - s < 0.2) e = Math.min(state.duration, s + 0.2);
+  return { start: s, end: e, dur: Math.max(0.2, e - s) };
+}
+function updateTrimLabels(){
+  const t = trimRange();
+  $("startLbl").textContent = fmt(t.start);
+  $("endLbl").textContent = fmt(t.end) + "  (clip " + fmt(t.dur) + ")";
+}
+$("trimStart").addEventListener("input", () => {
+  if (parseFloat($("trimStart").value) >= parseFloat($("trimEnd").value))
+    $("trimStart").value = Math.max(0, parseFloat($("trimEnd").value) - 0.2);
+  updateTrimLabels(); $("prev").currentTime = parseFloat($("trimStart").value);
+});
+$("trimEnd").addEventListener("input", () => {
+  if (parseFloat($("trimEnd").value) <= parseFloat($("trimStart").value))
+    $("trimEnd").value = Math.min(state.duration, parseFloat($("trimStart").value) + 0.2);
+  updateTrimLabels(); $("prev").currentTime = parseFloat($("trimEnd").value);
+});
+$("setStart").onclick = () => { $("trimStart").value = $("prev").currentTime; updateTrimLabels(); };
+$("setEnd").onclick = () => { $("trimEnd").value = $("prev").currentTime; updateTrimLabels(); };
+$("playTrim").onclick = () => {
+  const v = $("prev"), t = trimRange();
+  v.currentTime = t.start; v.play();
+  const stop = () => { if (v.currentTime >= t.end){ v.pause(); v.removeEventListener("timeupdate", stop); } };
+  v.addEventListener("timeupdate", stop);
+};
+$("volume").addEventListener("input", () => { $("volLbl").textContent = $("volume").value + "%"; });
+$("capAtPlayhead").onclick = () => {
+  const t = trimRange();
+  const at = Math.max(0, $("prev").currentTime - t.start);
+  const line = at.toFixed(1) + "-" + (at + 3).toFixed(1) + " ";
+  const ta = $("captions");
+  ta.value = (ta.value && !ta.value.endsWith("\n") ? ta.value + "\n" : ta.value) + line;
+  ta.focus();
+};
+
+/* ---------- captions parsing ---------- */
+function parseCaptions(text, clipDur){
+  const out = [];
+  for (const raw of text.split("\n")){
+    const line = raw.trim(); if (!line) continue;
+    const m = line.match(/^(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s+(.+)$/);
+    if (!m) continue; /* unparseable lines are skipped, never guessed */
+    let s = parseFloat(m[1]), e = parseFloat(m[2]);
+    if (e <= s) e = s + 2;
+    s = Math.min(s, Math.max(0, clipDur - 0.1));
+    e = Math.min(e, clipDur);
+    if (e > s) out.push({ start: s, end: e, text: m[3].trim() });
+    if (out.length >= 40) break;
+  }
+  return out;
+}
+
+/* ---------- text overlay PNGs (canvas — no font needed in wasm core) ---------- */
+function wrapText(ctx, text, maxW){
+  const words = text.split(/\s+/), lines = []; let cur = "";
+  for (const w of words){
+    const test = cur ? cur + " " + w : w;
+    if (ctx.measureText(test).width > maxW && cur){ lines.push(cur); cur = w; }
+    else cur = test;
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, 4);
+}
+function renderTextPNG(text, outW, outH, opts){
+  const c = document.createElement("canvas"); c.width = outW; c.height = outH;
+  const ctx = c.getContext("2d");
+  const fontPx = Math.round(outW * opts.size);
+  ctx.font = "800 " + fontPx + "px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const maxW = outW * 0.88;
+  const lines = wrapText(ctx, text, maxW);
+  const lh = fontPx * 1.22, blockH = lines.length * lh;
+  let cy = opts.pos === "top" ? outH * 0.10 + blockH / 2
+         : opts.pos === "center" ? outH / 2
+         : outH * 0.86 - blockH / 2;
+  /* readable pill behind the text */
+  const widest = Math.max(...lines.map(l => ctx.measureText(l).width));
+  const padX = fontPx * 0.55, padY = fontPx * 0.38;
+  ctx.fillStyle = "rgba(5,5,13,0.55)";
+  const bx = outW / 2 - widest / 2 - padX, by = cy - blockH / 2 - padY;
+  const bw = widest + padX * 2, bh = blockH + padY * 2, r = Math.min(28, bh / 2);
+  ctx.beginPath();
+  ctx.moveTo(bx + r, by);
+  ctx.arcTo(bx + bw, by, bx + bw, by + bh, r);
+  ctx.arcTo(bx + bw, by + bh, bx, by + bh, r);
+  ctx.arcTo(bx, by + bh, bx, by, r);
+  ctx.arcTo(bx, by, bx + bw, by, r);
+  ctx.closePath(); ctx.fill();
+  lines.forEach((l, i) => {
+    const y = cy - blockH / 2 + lh * (i + 0.5);
+    ctx.lineWidth = Math.max(3, fontPx / 9);
+    ctx.strokeStyle = "rgba(5,5,13,0.9)";
+    ctx.strokeText(l, outW / 2, y);
+    ctx.fillStyle = opts.color || "#ffffff";
+    ctx.fillText(l, outW / 2, y);
+  });
+  return new Promise(res => c.toBlob(b => b.arrayBuffer().then(ab => res(new Uint8Array(ab))), "image/png"));
+}
+
+/* ---------- FFmpeg.wasm engine (single-thread core: no COOP/COEP needed) ---------- */
+const CDN = [
+  { lib: "https://unpkg.com",        name: "unpkg" },
+  { lib: "https://cdn.jsdelivr.net/npm", name: "jsDelivr" },
+];
+const VER = { ffmpeg: "0.12.10", util: "0.12.1", core: "0.12.6" };
+
+function loadScript(src){
+  return new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = res; s.onerror = () => rej(new Error("load failed: " + src));
+    document.head.appendChild(s);
+  });
+}
+async function ensureEngine(){
+  if (state.engineReady) return state.ffmpeg;
+  setStatus("Loading the editing engine (~30 MB, first time only — then cached)…");
+  setProgress(4);
+  let lastErr = null;
+  for (const cdn of CDN){
+    try {
+      if (!window.FFmpegWASM)
+        await loadScript(cdn.lib + "/@ffmpeg/ffmpeg@" + VER.ffmpeg + "/dist/umd/ffmpeg.js");
+      if (!window.FFmpegUtil)
+        await loadScript(cdn.lib + "/@ffmpeg/util@" + VER.util + "/dist/umd/index.js");
+      const { FFmpeg } = window.FFmpegWASM;
+      const { toBlobURL } = window.FFmpegUtil;
+      const ff = new FFmpeg();
+      ff.on("log", ({ message }) => logLine(message));
+      ff.on("progress", ({ progress }) => {
+        if (state.busy && progress >= 0 && progress <= 1)
+          setProgress(12 + progress * 84);
+      });
+      const base = cdn.lib + "/@ffmpeg/core@" + VER.core + "/dist/umd";
+      await ff.load({
+        coreURL: await toBlobURL(base + "/ffmpeg-core.js", "text/javascript"),
+        wasmURL: await toBlobURL(base + "/ffmpeg-core.wasm", "application/wasm"),
+      });
+      state.ffmpeg = ff; state.engineReady = true;
+      logLine("engine ready via " + cdn.name);
+      return ff;
+    } catch (e){
+      lastErr = e; logLine("engine load via " + cdn.name + " failed: " + (e && e.message || e));
+    }
+  }
+  throw new Error("Couldn't load the editing engine from the CDN. Check your connection and tap Export again. (" +
+    (lastErr && lastErr.message || lastErr) + ")");
+}
+
+/* ---------- export ---------- */
+function outputDims(){
+  const a = ASPECTS.find(x => x.id === state.aspect);
+  if (a.id !== "orig") return { w: a.w, h: a.h };
+  let w = state.vw || 1280, h = state.vh || 720;
+  const scale = Math.min(1, 1280 / Math.max(w, h));
+  w = Math.max(2, Math.round(w * scale / 2) * 2);
+  h = Math.max(2, Math.round(h * scale / 2) * 2);
+  return { w, h };
+}
+
+$("export").onclick = async () => {
+  if (state.busy) return;
+  if (!state.file){ setStatus("Pick a video first.", true); return; }
+  state.busy = true;
+  $("export").disabled = true;
+  $("result").style.display = "none";
+  const written = [];
+  try {
+    const ff = await ensureEngine();
+    const { fetchFile } = window.FFmpegUtil;
+    const t = trimRange();
+    const { w: outW, h: outH } = outputDims();
+    const ext = (state.file.name.match(/\.(mp4|mov|webm|m4v|mkv)$/i) || [,"mp4"])[1].toLowerCase();
+    const inName = "input." + ext;
+
+    setStatus("Reading your video (stays on this device)…"); setProgress(8);
+    await ff.writeFile(inName, await fetchFile(state.file)); written.push(inName);
+
+    /* probe for an audio stream so silent clips don't fail the encode */
+    let hasAudio = true;
+    try {
+      const probeLogs = [];
+      const onLog = ({ message }) => probeLogs.push(message);
+      ff.on("log", onLog);
+      await ff.exec(["-hide_banner", "-i", inName]);
+      ff.off("log", onLog);
+      hasAudio = probeLogs.some(l => /Stream #\d+:\d+.*Audio:/.test(l));
+      logLine("probe: audio=" + hasAudio);
+    } catch (e){ logLine("probe failed, assuming audio: " + e); }
+
+    /* text overlays */
+    const overlays = [];
+    const title = $("titleText").value.trim();
+    if (title) overlays.push({ text: title, start: 0, end: t.dur, pos: state.titlePos, size: 0.072 });
+    for (const cap of parseCaptions($("captions").value, t.dur))
+      overlays.push({ text: cap.text, start: cap.start, end: cap.end, pos: "bottom", size: 0.058 });
+
+    const args = ["-hide_banner", "-ss", String(t.start), "-t", String(t.dur), "-i", inName];
+    for (let i = 0; i < overlays.length; i++){
+      const name = "ov" + i + ".png";
+      await ff.writeFile(name, await renderTextPNG(overlays[i].text, outW, outH, overlays[i]));
+      written.push(name);
+      args.push("-i", name);
+    }
+
+    /* video filter chain */
+    const vf = [];
+    const a = ASPECTS.find(x => x.id === state.aspect);
+    if (a.id !== "orig"){
+      const r = (outW / outH).toFixed(6);
+      vf.push("crop='min(iw,ih*" + r + ")':'min(ih,iw/" + r + ")'");
+    }
+    vf.push("scale=" + outW + ":" + outH + ":flags=lanczos");
+    const f = FILTERS.find(x => x.id === state.filter);
+    if (f && f.ff) vf.push(f.ff);
+    if (state.speed !== 1) vf.push("setpts=PTS/" + state.speed);
+    vf.push("fps=30");
+
+    let graph = "[0:v]" + vf.join(",") + "[v0]";
+    overlays.forEach((ov, i) => {
+      const s = (ov.start / state.speed).toFixed(3), e = (ov.end / state.speed).toFixed(3);
+      graph += ";[v" + i + "][" + (i + 1) + ":v]overlay=0:0:enable='between(t," + s + "," + e + ")'[v" + (i + 1) + "]";
+    });
+    graph += ";[v" + overlays.length + "]format=yuv420p[vout]";
+
+    args.push("-filter_complex", graph, "-map", "[vout]");
+    const vol = parseInt($("volume").value, 10) / 100;
+    if (hasAudio && vol > 0){
+      const af = [];
+      if (state.speed !== 1) af.push("atempo=" + state.speed);
+      if (vol !== 1) af.push("volume=" + vol.toFixed(2));
+      if (af.length) args.push("-af", af.join(","));
+      args.push("-map", "0:a:0", "-c:a", "aac", "-b:a", "128k");
+    } else {
+      args.push("-an");
+    }
+    args.push("-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+              "-movflags", "+faststart", "output.mp4");
+    written.push("output.mp4");
+
+    logLine("ffmpeg " + args.join(" "));
+    setStatus("Exporting on your device… longer clips take a while — keep this tab open.");
+    setProgress(12);
+    const code = await ff.exec(args);
+    if (code !== 0) throw new Error("FFmpeg exited with code " + code + " — see the engine log below.");
+
+    const data = await ff.readFile("output.mp4");
+    if (!data || !data.length) throw new Error("Export produced an empty file.");
+    const blob = new Blob([data.buffer], { type: "video/mp4" });
+    if (state.outUrl) URL.revokeObjectURL(state.outUrl);
+    state.outUrl = URL.createObjectURL(blob);
+    $("outVideo").src = state.outUrl;
+    $("dl").href = state.outUrl;
+    $("outMeta").textContent = outW + "×" + outH + " · " + (blob.size / 1048576).toFixed(1) +
+      " MB · no watermark · made on your device";
+    $("result").style.display = "block";
+    $("result").scrollIntoView({ behavior: "smooth" });
+    setProgress(100);
+    setStatus("✅ Exported. Tap Download MP4 to save it.");
+  } catch (e){
+    console.error(e);
+    setStatus("Export failed: " + (e && e.message || e) +
+      " — try a shorter trim, a smaller file, or Chrome/Edge. Details in the engine log below.", true);
+    setProgress(null);
+  } finally {
+    if (state.ffmpeg){
+      for (const name of written){
+        try { await state.ffmpeg.deleteFile(name); } catch (_) {}
+      }
+    }
+    state.busy = false;
+    $("export").disabled = false;
+    setTimeout(() => { if (!state.busy) setProgress(null); }, 2500);
+  }
+};
+
+refreshRows();
+</script>
+</body>
+</html>

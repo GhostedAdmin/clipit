@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClipiT — Free CapCut Alternative · No Watermark, No Account</title>
+<meta name="description" content="ClipiT is a free AI video editor that runs in your browser. No watermark, no account, and your video never leaves your device. Trim, reframe for TikTok/Reels/Shorts, filters, captions and text — export clean MP4.">
+<link rel="icon" href="assets/favicon.ico">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#05050d">
+<meta property="og:title" content="ClipiT — Free AI video editor · no watermark · your video, your rules">
+<meta property="og:description" content="Free CapCut alternative in your browser. No watermark, no account, video never leaves your device.">
+<meta property="og:image" content="assets/logo.png">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#05050d;--panel:#12121e;--panel2:#1a1a2b;--cyan:#00e5ff;--mag:#ff2ea6;--mut:#a7a7bd}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#fff;margin:0;line-height:1.55;
+background-image:radial-gradient(700px 380px at 15% -5%,rgba(0,229,255,.16),transparent 60%),radial-gradient(700px 380px at 90% 0%,rgba(255,46,166,.15),transparent 60%)}
+.wrap{max-width:980px;margin:0 auto;padding:20px 18px 70px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header img.logo{height:56px;filter:drop-shadow(0 0 14px rgba(0,229,255,.45)) drop-shadow(0 0 14px rgba(255,46,166,.35))}
+.btn{display:inline-block;background:linear-gradient(90deg,var(--cyan),var(--mag));color:#05050d;font-weight:800;
+padding:14px 26px;border-radius:999px;text-decoration:none;font-size:17px;box-shadow:0 0 24px rgba(0,229,255,.35)}
+.btn.small{padding:10px 18px;font-size:15px}
+.btn.ghost{background:transparent;color:#fff;border:2px solid #33334d;box-shadow:none}
+.hero{text-align:center;padding:44px 0 30px}
+.hero h1{font-size:clamp(30px,7vw,54px);line-height:1.12;margin:10px 0 14px}
+.grad{background:linear-gradient(90deg,var(--cyan),var(--mag));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--mut);font-size:clamp(16px,3.6vw,20px);max-width:640px;margin:0 auto 26px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:22px 0 6px}
+.pill{border:1px solid #2c2c47;background:rgba(255,255,255,.04);border-radius:999px;padding:7px 14px;font-size:14px}
+.pill b{color:var(--cyan)}
+h2{font-size:clamp(23px,5vw,32px);margin:52px 0 6px;text-align:center}
+.sub{color:var(--mut);text-align:center;margin:0 auto 24px;max-width:620px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid #23233a;border-radius:18px;padding:20px}
+.card .ico{font-size:28px}
+.card h3{margin:10px 0 6px;font-size:18px}
+.card p{color:var(--mut);margin:0;font-size:15px}
+.badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+padding:3px 9px;border-radius:999px;margin-left:8px;vertical-align:2px}
+.badge.web{background:rgba(0,229,255,.15);color:var(--cyan);border:1px solid rgba(0,229,255,.5)}
+.badge.full{background:rgba(255,46,166,.13);color:#ff7cc4;border:1px solid rgba(255,46,166,.5)}
+.badge.soon{background:rgba(255,255,255,.07);color:var(--mut);border:1px solid #33334d}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;counter-reset:step}
+.step{background:var(--panel);border:1px solid #23233a;border-radius:18px;padding:20px}
+.step::before{counter-increment:step;content:counter(step);display:inline-flex;width:34px;height:34px;border-radius:50%;
+align-items:center;justify-content:center;font-weight:800;color:#05050d;background:linear-gradient(135deg,var(--cyan),var(--mag));margin-bottom:10px}
+.step h3{margin:4px 0 6px}.step p{color:var(--mut);margin:0;font-size:15px}
+.honest{background:linear-gradient(135deg,rgba(0,229,255,.08),rgba(255,46,166,.08));border:1px solid #2c2c47;
+border-radius:18px;padding:22px;margin-top:44px}
+.honest h3{margin:0 0 8px}.honest p{color:#d6d6e6;margin:0 0 8px;font-size:15px}
+.cta{text-align:center;padding:52px 0 8px}
+footer{color:#6d6d86;text-align:center;font-size:13px;margin-top:56px}
+footer a{color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a href="./"><img class="logo" src="assets/logo.png" alt="ClipiT"></a>
+  <a class="btn small" href="editor.html">Open editor →</a>
+</header>
+
+<section class="hero">
+  <h1>Free CapCut alternative —<br><span class="grad">no watermark, no account</span></h1>
+  <p>Free AI video editor · no watermark · your video, your rules. ClipiT runs
+  right in your browser, and your video <b style="color:#fff">never leaves your device</b> —
+  nothing is uploaded, ever.</p>
+  <a class="btn" href="editor.html">🎬 Start editing — it's free</a>
+  <div class="pills">
+    <span class="pill"><b>$0</b> forever</span>
+    <span class="pill"><b>No</b> watermark</span>
+    <span class="pill"><b>No</b> sign-up</span>
+    <span class="pill"><b>100%</b> on-device</span>
+    <span class="pill">TikTok · Reels · Shorts ready</span>
+  </div>
+</section>
+
+<h2>What you can do</h2>
+<p class="sub">The web editor covers the everyday edits right now. The full local
+version adds the heavy AI tools that need your computer's full power.</p>
+<div class="grid">
+  <div class="card"><div class="ico">✂️</div><h3>Trim &amp; speed<span class="badge web">On web now</span></h3>
+    <p>Cut the start and end, slow it down or speed it up — frame-accurate, no app install.</p></div>
+  <div class="card"><div class="ico">📐</div><h3>Reframe for any platform<span class="badge web">On web now</span></h3>
+    <p>One tap to 9:16 vertical, 1:1 square, or 16:9 wide. Export sized for TikTok, Reels, Shorts, or YouTube.</p></div>
+  <div class="card"><div class="ico">🎨</div><h3>Filters<span class="badge web">On web now</span></h3>
+    <p>Vivid, Pop, Warm, Cool, Mono, Noir, Fade — instant looks, baked into your export.</p></div>
+  <div class="card"><div class="ico">💬</div><h3>Text &amp; captions<span class="badge web">On web now</span></h3>
+    <p>Add a title and timed caption lines in big, readable type. Word-by-word auto captions are in the full version (below).</p></div>
+  <div class="card"><div class="ico">🤖</div><h3>Auto captions<span class="badge full">Full version</span></h3>
+    <p>Speech-to-text word-by-word captions, generated locally with Whisper — no cloud, no per-minute fees.</p></div>
+  <div class="card"><div class="ico">⚡</div><h3>Auto-cut silences<span class="badge full">Full version</span></h3>
+    <p>AI finds the dead air and highlights, and cuts them for you. Talking-head videos, tightened in seconds.</p></div>
+  <div class="card"><div class="ico">🧩</div><h3>One-tap templates<span class="badge full">Full version</span></h3>
+    <p>Hook+Reveal, Before-After, Talking Head, Rip-Pull — filter, captions, effects, music and stickers in one tap.</p></div>
+  <div class="card"><div class="ico">🙂</div><h3>Face-aware reframe<span class="badge full">Full version</span></h3>
+    <p>Landscape to vertical with face tracking, so you stay centered instead of getting cropped out.</p></div>
+  <div class="card"><div class="ico">✨</div><h3>Stickers, music &amp; effects<span class="badge full">Full version</span></h3>
+    <p>Original stickers, royalty-free loops with duck-under-voice, zoom punches, shake, flash, glitch, slow-mo ramps.</p></div>
+  <div class="card"><div class="ico">🪄</div><h3>Background removal<span class="badge soon">Coming soon</span></h3>
+    <p>Cut yourself out and drop in any backdrop. In the works — we'd rather ship it right than fake it.</p></div>
+</div>
+
+<h2>How it works</h2>
+<p class="sub">No install. No account. About ten seconds from landing here to editing.</p>
+<div class="steps">
+  <div class="step"><h3>Pick your video</h3><p>Tap upload and choose a clip from your phone or computer. It stays on your device — we literally have no server to send it to.</p></div>
+  <div class="step"><h3>Edit in the browser</h3><p>Trim, reframe to 9:16, slap on a filter, add your title and captions. The editor engine (FFmpeg) loads once and is cached.</p></div>
+  <div class="step"><h3>Export clean MP4</h3><p>Download a watermark-free MP4, ready to post anywhere. No "exported with…" outro, no resolution paywall.</p></div>
+</div>
+
+<div class="honest">
+  <h3>🔒 The honest fine print</h3>
+  <p><b>This public version runs 100% on your device.</b> That's why it's free and private — and also why it's best for shorter clips (under ~2 minutes / ~100&nbsp;MB) and why exporting takes a little longer than a native app. Your phone or computer does the work; nothing is uploaded.</p>
+  <p>Auto captions, silence auto-cut, templates, face tracking, stickers and music run in the <b>full local version</b> of ClipiT, where your machine's full power is available. Same deal there: free, no watermark, no account.</p>
+</div>
+
+<section class="cta">
+  <h2 style="margin-top:0">Your video, your rules.</h2>
+  <p class="sub">Stop paying rent on your own footage.</p>
+  <a class="btn" href="editor.html">🎬 Open the free editor</a>
+</section>
+
+<footer>
+  ClipiT — free AI video editor · no watermark · your video, your rules<br>
+  Runs on-device with FFmpeg.wasm. Not affiliated with CapCut or ByteDance.
+</footer>
+</div>
+</body>
+</html>
