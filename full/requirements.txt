@@ -1,0 +1,10 @@
+flask>=3.0
+gunicorn>=22
+faster-whisper>=1.0
+av==14.2.0
+pillow>=10
+opencv-python-headless>=4.9
+onnxruntime>=1.17
+edge-tts>=6.1
+piper-tts>=1.2
+numpy

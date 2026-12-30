@@ -1,0 +1,293 @@
+<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1">
+<title>ClipiT — Free AI Video Editor</title><link rel=icon href="/favicon.ico"><link rel=apple-touch-icon href="/assets/apple-touch-icon.png"><meta name=theme-color content="#05050d"><style>
+*{box-sizing:border-box}body{font-family:system-ui;background:#05050d;color:#fff;margin:0;padding:14px 14px 90px}
+h1{font-size:24px;margin:4px 0}h1 img{height:52px;vertical-align:middle;filter:drop-shadow(0 0 12px rgba(0,229,255,.45)) drop-shadow(0 0 12px rgba(255,46,166,.35))}.sub{color:#999;font-size:13px}
+video{width:100%;max-height:52vh;background:#000;border-radius:14px}
+#timeline{display:flex;gap:4px;overflow-x:auto;padding:12px 2px;min-height:64px}
+.clip{background:linear-gradient(135deg,#062a33,#330a26);border:2px solid #555;border-radius:10px;
+padding:8px;font-size:11px;min-width:70px;cursor:pointer;flex:none}
+.clip.sel{border-color:#00e5ff;box-shadow:0 0 10px rgba(255,46,166,.55)}.clip b{display:block;font-size:12px}
+.panel{background:#16161f;border-radius:14px;padding:14px;margin:10px 0}
+button{background:#262633;color:#fff;border:0;border-radius:10px;padding:11px 13px;font-size:14px;margin:3px;cursor:pointer}
+button.sel{background:linear-gradient(90deg,#00e5ff,#ff2ea6);color:#05050d;font-weight:700}
+#export{background:linear-gradient(90deg,#00e5ff,#ff2ea6);color:#05050d;box-shadow:0 0 18px rgba(0,229,255,.35);font-weight:800;width:100%;padding:16px;font-size:17px}
+input,select{background:#262633;color:#fff;border:0;border-radius:8px;padding:10px;font-size:15px;margin:3px}
+input[type=range]{width:100%}label{font-size:13px;color:#bbb;display:block;margin-top:8px}
+.tabs{display:flex;overflow-x:auto;gap:2px}.tabs button{flex:none}
+#status{color:#00e5ff;min-height:22px}.row{display:flex;flex-wrap:wrap;align-items:center}.cut{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #262633;font-size:14px}.hl{padding:9px 0;border-bottom:1px solid #262633;font-size:14px}.hl b{color:#ff2ea6}textarea{width:100%;background:#262633;color:#fff;border:0;border-radius:8px;padding:10px;font-size:14px;margin:4px 0}
+</style></head><body>
+<h1><img src="/assets/logo.png" alt="ClipiT"></h1><div class=sub>Free AI video editor · no watermark · your video, your rules</div>
+<div class=panel><b>Add clips</b> <input type=file id=f accept="video/*" multiple></div>
+<div class=panel><b>⚡ One-tap templates</b><div id=templates class=row></div>
+<span style="color:#888;font-size:13px">Applies filter, captions, effect, music, text + stickers — tweak anything after.</span></div>
+<video id=prev controls playsinline></video>
+<div id=timeline></div>
+<div class=row>
+ <button onclick=splitClip()>✂️ Split at playhead</button>
+ <button onclick=dupClip()>Duplicate</button>
+ <button onclick=delClip()>Delete</button>
+ <button onclick=moveClip(-1)>◀ Move</button><button onclick=moveClip(1)>Move ▶</button>
+</div>
+<div class=panel id=clipPanel><b>Selected clip</b>
+ <label>Trim start <span id=tsV></span></label><input type=range id=ts step=.1 min=0>
+ <label>Trim end <span id=teV></span></label><input type=range id=te step=.1 min=0>
+ <label>Speed</label><div id=speeds></div>
+ <label>Effect on this clip</label><div id=effects></div>
+ <label><input type=checkbox id=bgOn> 🪄 Remove background (AI, free — runs on export, cached after)</label>
+ <div id=bgOpts style="display:none">
+  <label>Replace background with</label><div id=bgModes></div>
+  <div class=row id=bgColorRow><input type=color id=bgColor value="#00e5ff"><span style="color:#888;font-size:13px">Background color</span></div>
+  <div id=bgFileRow style="display:none"><label>Background image or video</label>
+   <input type=file id=bgFile accept="image/*,video/*"><div id=bgFileName style="color:#888;font-size:13px"></div></div>
+  <label>Quality (slower = smoother edges in motion)</label><div id=bgQuality></div>
+  <div class=row><button onclick=bgPreview()>👁 Preview 1 frame</button>
+  <span style="color:#888;font-size:13px">~2s · export segments at 6/10/30 fps by quality</span></div>
+  <img id=bgPrevImg style="width:100%;border-radius:12px;display:none">
+ </div></div>
+<div class=tabs id=tabs></div>
+<div class=panel id=tabText><b>Text overlay</b><div class=row>
+ <input id=txt placeholder="Your text" style="flex:1"><input type=color id=txtColor value="#ffffff">
+ <button onclick=addText()>Add text</button></div><div id=textList></div></div>
+<div class=panel id=tabCap><b>Auto captions</b>
+ <label><input type=checkbox id=caps checked> Word-by-word captions (Whisper, free)</label>
+ <div id=capStyles></div></div>
+<div class=panel id=tabFilter><b>Filters</b><div id=filters></div>
+ <label>Brightness</label><input type=range id=bright min=-.3 max=.3 step=.02 value=0>
+ <label>Contrast</label><input type=range id=contrast min=.6 max=1.6 step=.02 value=1>
+ <label>Saturation</label><input type=range id=sat min=0 max=2 step=.02 value=1></div>
+<div class=panel id=tabTrans><b>Transition between clips</b><div id=trans></div></div>
+<div class=panel id=aiPanel><b>🤖 AI auto-cut + highlights</b>
+ <div class=row><button onclick=analyze()>Analyze selected clip</button>
+ <button onclick=setCuts(true)>All cuts on</button><button onclick=setCuts(false)>All off</button></div>
+ <div id=aiOut><span style="color:#888">Finds silences + filler words (um, uh, like…) — toggle each cut, export applies the ones left on.</span></div>
+ <div id=cutList></div><div id=hlList></div></div>
+<div class=panel><b>✍️ Title / caption / hashtags</b>
+ <div class=row><input id=topic placeholder="Topic (optional)" style="flex:1">
+ <button onclick=genSocial()>Generate</button></div><div id=socialOut></div></div>
+<div class=panel><b>😀 Stickers</b><div id=stickerGrid class=row></div>
+<div id=stickerList></div>
+<label>Selected sticker size</label><input type=range id=stkSize min=.1 max=.8 step=.02 value=.3>
+<label>Position ↔</label><input type=range id=stkX min=.05 max=.95 step=.01 value=.5>
+<label>Position ↕</label><input type=range id=stkY min=.05 max=.95 step=.01 value=.3></div>
+<div class=panel><b>🎵 Music</b><div id=musicList class=row></div>
+<audio id=musicPrev controls style="width:100%"></audio>
+<label>Or upload your own audio</label><input type=file id=musicUp accept="audio/*">
+<label>Music volume <span id=musVolV>30%</span></label>
+<input type=range id=musVol min=0 max=1 step=.05 value=.3>
+<label><input type=checkbox id=duck checked> Duck music under voice</label>
+<label>Fade in / out (sec)</label><div class=row>
+<input type=number id=fadeIn value=.5 min=0 max=5 step=.1 style="width:80px">
+<input type=number id=fadeOut value=1 min=0 max=5 step=.1 style="width:80px"></div></div>
+<div class=panel><b>🎙️ Voiceover</b>
+ <div class=row><button id=recBtn onclick=toggleRec()>⏺ Record voiceover</button>
+ <span style="color:#888;font-size:13px">mic works on localhost / HTTPS</span></div>
+ <label>Or upload voice audio</label><input type=file id=voUp accept="audio/*">
+ <div id=voList></div>
+ <label><input type=checkbox id=muteOrig> Mute original video audio (replace with voiceover)</label>
+ <label>Original audio volume <span id=origVolV>100%</span></label>
+ <input type=range id=origVol min=0 max=1.5 step=.05 value=1>
+ <label><input type=checkbox id=duckVo checked> Duck music under voiceover</label></div>
+<div class=panel><b>🗣️ Text to speech (free)</b>
+ <textarea id=ttsText rows=3 placeholder="Type what the voice should say…"></textarea>
+ <div class=row><select id=ttsVoice style="flex:1"></select>
+ <button onclick=genTts()>Generate voice</button></div>
+ <label>Speed <span id=ttsRateV>normal</span></label>
+ <input type=range id=ttsRate min=-40 max=40 step=5 value=0>
+ <div id=ttsOut style="color:#888;font-size:13px">Edge voices online, Piper offline fallback — generated voice lands in Voiceover above.</div></div>
+<div class=panel><b>Export for</b><div id=plats></div>
+<label><input type=checkbox id=faceReframe> 🎯 Face-aware reframe (keeps face centered, smooth pan)</label></div>
+<button id=export onclick=doExport()>Export MP4</button><p id=status></p><div id=result></div>
+<script>
+let clips=[],texts=[],stickers=[],voTracks=[],stkSel=-1,musicTrack=null,sel=0,plat='tiktok',filter='none',trans='fade',capStyle='hormozi';
+const bgDefault=()=>({enabled:false,mode:'color',color:'#00e5ff',file:null,kind:null,quality:'standard'});
+function ensureBg(c){if(c&&!c.bg)c.bg=bgDefault();return c&&c.bg}
+const $=id=>document.getElementById(id);
+function btnRow(el,opts,cur,cb){el.innerHTML='';for(const[k,v]of Object.entries(opts)){
+ let b=document.createElement('button');b.textContent=v;if(k==cur)b.className='sel';
+ b.onclick=()=>cb(k);el.appendChild(b)}}
+function refresh(){
+ btnRow($('plats'),{tiktok:'TikTok 9:16',reels:'Reels',shorts:'Shorts',youtube:'YouTube 16:9',square:'Square 1:1'},plat,k=>{plat=k;refresh()});
+ btnRow($('filters'),{none:'None',vivid:'Vivid',warm:'Warm',cool:'Cool',mono:'Mono',vintage:'Vintage',cinematic:'Cinematic',pop:'Pop'},filter,k=>{filter=k;refresh()});
+ btnRow($('trans'),{cut:'Cut',fade:'Fade',dissolve:'Dissolve',slide:'Slide',wipe:'Wipe',circle:'Circle',zoom:'Zoom'},trans,k=>{trans=k;refresh()});
+ btnRow($('capStyles'),{hormozi:'🔥 Hormozi',minimal:'Minimal',neon:'Neon',box:'Box'},capStyle,k=>{capStyle=k;refresh()});
+ const c=clips[sel];
+ if(c)btnRow($('speeds'),{'0.5':'0.5×','1':'1×','1.5':'1.5×','2':'2×'},String(c.speed),k=>{c.speed=+k;refresh()});
+ $('timeline').innerHTML=clips.map((c,i)=>`<div class="clip ${i==sel?'sel':''}" style="width:${Math.max(70,(c.end-c.start)*14)}px" onclick="selectClip(${i})"><b>Clip ${i+1}</b>${(c.end-c.start).toFixed(1)}s · ${c.speed}×</div>`).join('')||'<span style="color:#888">Add a clip to start</span>';
+ if(c){$('ts').max=c.dur;$('te').max=c.dur;$('ts').value=c.start;$('te').value=c.end;
+  $('tsV').textContent=c.start.toFixed(1)+'s';$('teV').textContent=c.end.toFixed(1)+'s'}
+ if(c&&c.cuts)$('cutList').innerHTML=c.cuts.map((x,i)=>`<label class=cut><input type=checkbox ${x.enabled?'checked':''} onchange="clips[sel].cuts[${i}].enabled=this.checked"> ${x.type=='silence'?'🔇':'🗣️'} ${x.label} <span style="color:#888">${x.start}s–${x.end}s</span></label>`).join('')||'<span style="color:#888">No cuts found — clean take!</span>';
+ if(c&&c.highlights)$('hlList').innerHTML='<b>⭐ Best moments</b>'+c.highlights.map((h,i)=>`<div class=hl><b>${h.start}s–${h.end}s</b> score ${h.score} · ${h.reason}<br>“${h.hook}…” <button onclick=useHighlight(${i})>Use as clip</button></div>`).join('');
+ if(c)btnRow($('effects'),{none:'None',zoom:'💥 Zoom punch',shake:'📳 Shake',flash:'⚡ Flash',glitch:'👾 Glitch',slowramp:'🐌 Slow-mo ramp'},c.effect||'none',k=>{c.effect=k;refresh()});
+ if(c){const bg=ensureBg(c);$('bgOn').checked=!!bg.enabled;
+  $('bgOpts').style.display=bg.enabled?'block':'none';
+  btnRow($('bgModes'),{color:'🎨 Color',blur:'🌫 Blur mine',image:'🖼 Image',video:'🎬 Video'},bg.mode,k=>{bg.mode=k;refresh()});
+  btnRow($('bgQuality'),{draft:'Draft 6fps',standard:'Standard 10fps',best:'Best 30fps (slow)'},bg.quality,k=>{bg.quality=k;refresh()});
+  $('bgColorRow').style.display=bg.mode=='color'?'flex':'none';
+  $('bgFileRow').style.display=(bg.mode=='image'||bg.mode=='video')?'block':'none';
+  if(document.activeElement!=$('bgColor'))$('bgColor').value=bg.color||'#00e5ff';
+  $('bgFileName').textContent=bg.file?('Background: '+bg.file):'No background file yet — pick one above';}
+ $('stickerList').innerHTML=stickers.map((t,i)=>`<div class=row><img src="/stickers/${t.name}" style="height:34px"><span>${t.start.toFixed(1)}–${t.end.toFixed(1)}s</span><button onclick="stkSel=${i};syncStk()">Edit</button><button onclick="stickers.splice(${i},1);refresh()">✕</button></div>`).join('');
+ $('textList').innerHTML=texts.map((t,i)=>`<div class=row><span>"${t.text}" ${t.start}-${t.end}s</span><button onclick="texts.splice(${i},1);refresh()">✕</button></div>`).join('');
+ const css={vivid:'saturate(1.45) contrast(1.12)',warm:'sepia(.35) saturate(1.15)',cool:'hue-rotate(15deg) saturate(1.1)',mono:'grayscale(1) contrast(1.15)',vintage:'sepia(.5) saturate(.85)',cinematic:'contrast(1.15) saturate(.92)',pop:'saturate(1.7) contrast(1.2)',none:''}[filter];
+ $('prev').style.filter=css+` brightness(${1+ +$('bright').value}) contrast(${$('contrast').value}) saturate(${$('sat').value})`;
+}
+function selectClip(i){sel=i;const c=clips[i];$('prev').src='/media/'+c.media;$('prev').currentTime=c.start;refresh()}
+$('f').onchange=async e=>{for(const file of e.target.files){
+ $('status').textContent='Uploading '+file.name+'…';
+ const fd=new FormData();fd.append('video',file);
+ const j=await(await fetch('/upload',{method:'POST',body:fd})).json();
+ clips.push({media:j.media,start:0,end:j.duration,dur:j.duration,speed:1,bg:bgDefault()});sel=clips.length-1}
+ if(clips.length)selectClip(sel);$('status').textContent='';refresh()};
+$('ts').oninput=e=>{clips[sel].start=Math.min(+e.target.value,clips[sel].end-.2);refresh()};
+$('te').oninput=e=>{clips[sel].end=Math.max(+e.target.value,clips[sel].start+.2);refresh()};
+['bright','contrast','sat'].forEach(id=>$(id).oninput=refresh);
+function splitClip(){const c=clips[sel],t=$('prev').currentTime;
+ if(t<=c.start+.2||t>=c.end-.2)return alert('Move playhead inside the clip first');
+ clips.splice(sel,1,{...c,end:t,bg:{...ensureBg(c)}},{...c,start:t,bg:{...ensureBg(c)}});refresh()}
+function dupClip(){const c=clips[sel];clips.splice(sel+1,0,{...c,bg:{...ensureBg(c)}});refresh()}
+function delClip(){clips.splice(sel,1);sel=Math.max(0,sel-1);refresh()}
+function moveClip(d){const j=sel+d;if(j<0||j>=clips.length)return;[clips[sel],clips[j]]=[clips[j],clips[sel]];sel=j;refresh()}
+function addText(){const t=$('txt').value.trim();if(!t)return;
+ let off=clips.slice(0,sel).reduce((a,c)=>a+(c.end-c.start)/c.speed,0);
+ texts.push({text:t,start:Math.round(off),end:Math.round(off)+3,x:.5,y:.22,size:1,color:$('txtColor').value.slice(1).toUpperCase()});
+ $('txt').value='';refresh()}
+
+async function analyze(){const c=clips[sel];if(!c)return alert('Add a clip first');
+ $('status').textContent='Analyzing (Whisper + silence scan)…';
+ const j=await(await fetch('/analyze',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({media:c.media})})).json();
+ c.cuts=j.cuts;c.highlights=j.highlights;
+ $('aiOut').innerHTML=`Found <b>${j.cuts.length} cuts</b> saving <b>${j.saved_seconds}s</b> · ${j.words} words transcribed`;
+ $('status').textContent='';refresh()}
+function setCuts(v){const c=clips[sel];if(c&&c.cuts)c.cuts.forEach(x=>x.enabled=v);refresh()}
+function useHighlight(i){const c=clips[sel],h=c.highlights[i];
+ c.start=h.start;c.end=h.end;$('prev').currentTime=h.start;refresh()}
+async function genSocial(){const c=clips[sel];
+ $('status').textContent='Writing titles…';
+ const j=await(await fetch('/social',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({media:c?c.media:null,platform:plat,topic:$('topic').value})})).json();
+ $('socialOut').innerHTML='<b>Titles</b>'+j.titles.map(t=>`<div class=hl>${t}</div>`).join('')
+  +`<b>Caption</b><textarea id=capOut rows=5>${j.caption}</textarea>`
+  +`<b>Hashtags</b><textarea id=tagOut rows=2>${j.hashtags.join(' ')}</textarea>`
+  +`<div class=row><button onclick="navigator.clipboard.writeText(document.getElementById('capOut').value+'\n\n'+document.getElementById('tagOut').value);this.textContent='Copied ✅'">Copy caption + hashtags</button></div>`;
+ $('status').textContent=''}
+function timelineDur(){return clips.reduce((a,c)=>a+(c.end-c.start)/c.speed,0)}
+function syncStk(){const t=stickers[stkSel];if(!t)return;
+ $('stkSize').value=t.size;$('stkX').value=t.x;$('stkY').value=t.y}
+['stkSize','stkX','stkY'].forEach(id=>$(id).oninput=()=>{const t=stickers[stkSel];if(!t)return;
+ t.size=+$('stkSize').value;t.x=+$('stkX').value;t.y=+$('stkY').value});
+function addSticker(name,start,dur,x,y,size){const off=clips.slice(0,sel).reduce((a,c)=>a+(c.end-c.start)/c.speed,0);
+ stickers.push({name,start:start??Math.round(off),end:(start??Math.round(off))+(dur||3),
+  x:x??.5,y:y??.3,size:size??.3});stkSel=stickers.length-1;syncStk();refresh()}
+async function loadLibrary(){
+ const sj=await(await fetch('/stickers')).json();
+ $('stickerGrid').innerHTML=sj.stickers.map(x=>`<button onclick="addSticker('${x.name}')" title="${x.name}" style="padding:6px"><img src="${x.url}" style="height:44px;display:block"></button>`).join('');
+ const mj=await(await fetch('/music')).json();
+ $('musicList').innerHTML='<button class="'+(!musicTrack?'sel':'')+'" onclick="setMusic(null)">No music</button>'
+  +mj.music.map(m=>`<button class="${musicTrack==m.name?'sel':''}" onclick="setMusic('${m.name}','${m.url}')">${m.label}</button>`).join('');
+ const tj=await(await fetch('/templates')).json();
+ $('templates').innerHTML=Object.entries(tj.templates).map(([k,t])=>
+  `<button onclick="applyTemplate('${k}')">${t.name}</button>`).join('');
+ window._templates=tj.templates;
+ const vj=await(await fetch('/tts_voices')).json();
+ $('ttsVoice').innerHTML=vj.voices.map(v=>`<option value="${v.key}">${v.label}</option>`).join('')}
+function setMusic(name,url){musicTrack=name;
+ if(url){$('musicPrev').src=url;$('musicPrev').play().catch(()=>{})}
+ else $('musicPrev').pause();loadLibrary()}
+$('musicUp').onchange=async e=>{const fd=new FormData();fd.append('audio',e.target.files[0]);
+ const j=await(await fetch('/upload_audio',{method:'POST',body:fd})).json();
+ musicTrack=j.track;$('status').textContent='Music added: '+j.name};
+$('musVol').oninput=e=>$('musVolV').textContent=Math.round(e.target.value*100)+'%';
+function applyTemplate(key){const t=window._templates[key];if(!t||!clips.length)return alert('Add a clip first');
+ filter=t.filter;trans=t.transition;capStyle=t.caption_style;
+ $('faceReframe').checked=!!t.face_reframe;$('caps').checked=true;
+ if(t.split_mid&&clips.length==1){const c=clips[0],m=(c.start+c.end)/2;
+  clips=[{...c,end:m,effect:'none'},{...c,start:m,effect:t.effect}]}
+ else clips.forEach(c=>c.effect=t.effect);
+ const total=timelineDur(),mid=total/2;
+ const at=v=>v=='start'?0:v=='mid'?mid:v.startsWith('end')?Math.max(0,total-parseFloat(v.slice(4))):0;
+ texts=t.texts.map(x=>({text:x.text,start:at(x.at),end:at(x.at)+x.dur,x:.5,y:x.y,size:1.1,color:'FFFFFF'}));
+ stickers=t.stickers.map(x=>({name:x.name,start:at(x.at),end:at(x.at)+x.dur,x:x.x,y:x.y,size:x.size}));
+ stkSel=stickers.length?0:-1;syncStk();
+ musicTrack=t.music;$('musVol').value=t.music_volume;$('duck').checked=t.duck;
+ $('status').textContent='Template applied: '+t.name+' — tweak anything, then Export';
+ loadLibrary();refresh()}
+$('bgOn').onchange=e=>{const c=clips[sel];if(c){ensureBg(c).enabled=e.target.checked;refresh()}};
+$('bgColor').oninput=e=>{const c=clips[sel];if(c)ensureBg(c).color=e.target.value};
+$('bgFile').onchange=async e=>{const c=clips[sel];if(!c||!e.target.files[0])return;
+ $('status').textContent='Uploading background…';
+ const fd=new FormData();fd.append('bg',e.target.files[0]);
+ const j=await(await fetch('/upload_bg',{method:'POST',body:fd})).json();
+ const bg=ensureBg(c);bg.file=j.file;bg.kind=j.kind;bg.mode=j.kind;bg.enabled=true;
+ $('status').textContent='Background added: '+j.name;refresh()};
+async function bgPreview(){const c=clips[sel];if(!c)return alert('Add a clip first');
+ $('status').textContent='Removing background from 1 frame (AI)…';
+ const j=await(await fetch('/bg_preview',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({media:c.media,time:$('prev').currentTime||c.start,bg:ensureBg(c),
+   platform:plat,face_reframe:$('faceReframe').checked})})).json();
+ if(j.error){$('status').textContent='Preview failed: '+j.error;return}
+ $('bgPrevImg').src=j.url;$('bgPrevImg').style.display='block';
+ $('status').textContent='Preview done in '+j.seconds+'s — export applies it to the whole clip'}
+function renderVo(){$('voList').innerHTML=voTracks.map((v,i)=>
+ `<div style="border-bottom:1px solid #262633;padding:8px 0"><b>🎙️ ${v.name}</b>
+  <span style="color:#888">${v.duration?v.duration.toFixed(1)+'s':''}</span>
+  <button onclick="voTracks.splice(${i},1);renderVo()">✕</button>
+  ${v.url?`<audio controls src="${v.url}" style="width:100%"></audio>`:''}
+  <label>Starts at (sec into video)</label>
+  <input type=number value="${v.start}" min=0 step=.5 style="width:90px"
+   onchange="voTracks[${i}].start=Math.max(0,+this.value)">
+  <label>Volume <span id=voVolV${i}>${Math.round(v.volume*100)}%</span></label>
+  <input type=range min=0 max=1.5 step=.05 value="${v.volume}"
+   oninput="voTracks[${i}].volume=+this.value;document.getElementById('voVolV${i}').textContent=Math.round(this.value*100)+'%'">
+ </div>`).join('')||'<span style="color:#888;font-size:13px">No voiceover yet — record, upload, or generate one below.</span>'}
+function addVo(j,name){voTracks.push({track:j.track,name:name||j.name||'Voiceover',
+ start:0,volume:1,duration:j.duration,url:j.url});renderVo();
+ $('status').textContent='Voiceover added — set its start time + volume, then Export'}
+$('voUp').onchange=async e=>{if(!e.target.files[0])return;
+ const fd=new FormData();fd.append('audio',e.target.files[0]);
+ addVo(await(await fetch('/upload_audio',{method:'POST',body:fd})).json(),e.target.files[0].name)};
+let recorder=null,recChunks=[];
+async function toggleRec(){
+ if(recorder&&recorder.state=='recording'){recorder.stop();return}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'';
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);recChunks=[];
+  recorder.ondataavailable=e=>recChunks.push(e.data);
+  recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());
+   $('recBtn').textContent='⏺ Record voiceover';
+   const blob=new Blob(recChunks,{type:recorder.mimeType||'audio/webm'});
+   const fd=new FormData();fd.append('audio',blob,'voiceover.webm');
+   addVo(await(await fetch('/upload_audio',{method:'POST',body:fd})).json(),'Recorded voiceover')};
+  recorder.start();$('recBtn').textContent='⏹ Stop recording';
+ }catch(err){alert('Mic blocked — recording needs localhost or HTTPS + mic permission. Upload audio instead.')}}
+$('origVol').oninput=e=>$('origVolV').textContent=Math.round(e.target.value*100)+'%';
+$('ttsRate').oninput=e=>$('ttsRateV').textContent=e.target.value==0?'normal':(e.target.value>0?'+':'')+e.target.value+'%';
+async function genTts(){const text=$('ttsText').value.trim();if(!text)return alert('Type some text first');
+ $('ttsOut').textContent='Generating voice…';
+ const j=await(await fetch('/tts',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({text,voice:$('ttsVoice').value,rate:+$('ttsRate').value})})).json();
+ if(j.error){$('ttsOut').textContent='TTS failed: '+j.error;return}
+ addVo(j,j.name);
+ $('ttsOut').textContent='Generated with '+j.engine+(j.edge_error?' (online voices unreachable here, used offline)':'')+' — it is in Voiceover above.'}
+async function doExport(){if(!clips.length)return alert('Add a clip first');
+ const proj={clips,texts,stickers,platform:plat,filter,transition:trans,transition_dur:.5,
+  face_reframe:$('faceReframe').checked,
+  music:musicTrack?{track:musicTrack,volume:+$('musVol').value,duck:$('duck').checked,
+   fade_in:+$('fadeIn').value,fade_out:+$('fadeOut').value}:null,
+  captions:$('caps').checked,caption_style:capStyle,
+  voiceovers:voTracks.map(v=>({track:v.track,start:v.start,volume:v.volume})),
+  mute_original:$('muteOrig').checked,original_volume:+$('origVol').value,
+  duck_music_under_vo:$('duckVo').checked,
+  adjust:{brightness:+$('bright').value,contrast:+$('contrast').value,saturation:+$('sat').value}};
+ $('status').textContent='Exporting…';
+ const j=await(await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(proj)})).json();
+ poll(j.job)}
+async function poll(id){const j=await(await fetch('/status/'+id)).json();
+ $('status').textContent=j.status+(j.error?' — '+j.error:'');
+ if(j.done)$('result').innerHTML=`<div class=panel><video controls src="/outputs/${j.file}"></video>
+ ${(j.warnings||[]).map(x=>`<div style="color:#ffb300;font-size:13px">⚠️ ${x}</div>`).join('')}
+ <a href="/outputs/${j.file}" download><button id=export>Download MP4 (${j.duration}s)</button></a></div>`;
+ else if(!j.error)setTimeout(()=>poll(id),2000)}
+refresh();renderVo();loadLibrary();
+</script></body></html>

@@ -1,0 +1,9 @@
+.venv
+uploads/*
+outputs/*
+cache/*
+__pycache__
+assets/models/u2net_human_seg.onnx
+assets/models/piper/*
+site
+*.md
