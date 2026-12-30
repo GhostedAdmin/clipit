@@ -9,6 +9,8 @@ fallback). Flask + faster-whisper + FFmpeg. $0, no keys."""
 import os, uuid, json, subprocess, threading, re, math, hashlib, time
 from collections import Counter
 from flask import Flask, request, jsonify, send_from_directory
+RENDER_LOCK=threading.Semaphore(1)  # one render at a time (1GB Micro)
+_WHISPER=None; _WHISPER_LOCK=threading.Lock()
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 UP = os.path.join(BASE, "uploads"); OUT = os.path.join(BASE, "outputs")
@@ -210,8 +212,12 @@ Format: Layer, Start, End, Style, Text"""]
     open(path,"w").write("\n".join(lines))
 
 def transcribe_words(src):
-    from faster_whisper import WhisperModel
-    model = WhisperModel("tiny", device="cpu", compute_type="int8")
+    global _WHISPER
+    with _WHISPER_LOCK:
+        if _WHISPER is None:
+            from faster_whisper import WhisperModel
+            _WHISPER = WhisperModel("tiny", device="cpu", compute_type="int8", cpu_threads=2)
+    model = _WHISPER
     segments, _ = model.transcribe(src, word_timestamps=True)
     words = []
     for seg in segments:
@@ -660,9 +666,11 @@ def resolve_audio_track(track):
     p = os.path.join(UP, name)
     return p if os.path.exists(p) else None
 
-def render(job_id, proj):
+def _render_inner(job_id, proj):
     try:
         clips = proj["clips"]; w,h = PLATFORMS.get(proj.get("platform","tiktok"),(1080,1920))
+        quality = proj.get("quality","fast")  # fast=720p ultrafast (default, Micro-friendly)
+        if quality == "fast": w,h = (w*2//3//2*2, h*2//3//2*2)
         trans = TRANSITIONS.get(proj.get("transition","cut")); tdur = float(proj.get("transition_dur",0.5))
         adj = proj.get("adjust",{})
         eq = f"eq=brightness={adj.get('brightness',0)}:contrast={adj.get('contrast',1)}:saturation={adj.get('saturation',1)}"
@@ -738,14 +746,14 @@ def render(job_id, proj):
                 # composite already trimmed/cut/warped/cropped to w x h
                 chain = (f"[{vid_idx}:v]trim=0:{durations[i]:.3f},"
                          f"setpts=(PTS-STARTPTS),"
-                         f"scale={w}:{h}:flags=lanczos,fps=30")
+                         f"scale={w}:{h}:flags=fast_bilinear,fps=30")
             else:
                 if proj.get("face_reframe"):
                     jobs[job_id] = {"status": "Tracking face (YuNet, free)…"}
                     crop_frag, finfo = face_crop(c, media[c["media"]]["path"], w, h)
                     face_info.append(finfo)
                 else:
-                    crop_frag = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}"
+                    crop_frag = f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=fast_bilinear,crop={w}:{h}"
                 chain = (f"[{vid_idx}:v]trim={c['start']}:{c['end']},setpts=(PTS-STARTPTS),{sel}"
                          f"{warp}setpts=PTS/{sp},{crop_frag},fps=30")
             if filt: chain += ","+filt
@@ -887,14 +895,30 @@ def render(job_id, proj):
             fc.append(f"[{acur}]alimiter=limit=0.95[alimited]")
             acur = "alimited"
         out_name = job_id+".mp4"; out = os.path.join(OUT,out_name)
-        cmd = ["ffmpeg","-y",*inputs,"-filter_complex",";".join(fc),
-               "-map","[vfinal]","-map",f"[{acur}]","-c:v","libx264","-crf","20",
-               "-preset","veryfast","-c:a","aac","-b:a","160k","-color_range","tv",
+        crf = "26" if quality=="fast" else "23"
+        maxrate = "6M" if quality=="fast" else "10M"
+        cmd = ["ffmpeg","-y","-threads","2","-filter_threads","1",*inputs,
+               "-filter_complex",";".join(fc),
+               "-map","[vfinal]","-map",f"[{acur}]","-c:v","libx264","-crf",crf,
+               "-preset","ultrafast","-x264-params","threads=2:lookahead-threads=1","-maxrate",maxrate,"-bufsize",maxrate,
+               "-c:a","aac","-b:a","128k","-color_range","tv",
                "-colorspace","bt709","-t",f"{total+0.1:.2f}",
+               "-progress","pipe:1","-nostats",
                "-movflags","+faststart",out]
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
-        if r.returncode != 0:
-            jobs[job_id] = {"status":"Render failed","error":r.stderr[-800:]}; return
+        t0=time.time(); err=[]
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        def _drain():
+            for line in proc.stderr: err.append(line)
+        threading.Thread(target=_drain,daemon=True).start()
+        for line in proc.stdout:
+            if line.startswith("out_time_ms=") and total>0:
+                try:
+                    pct=min(99,int(int(line.split("=")[1])/1e6/total*100))
+                    jobs[job_id]={"status":f"Rendering (FFmpeg)… {pct}% · {int(time.time()-t0)}s","progress":pct}
+                except Exception: pass
+        proc.wait(timeout=1800)
+        if proc.returncode != 0:
+            jobs[job_id] = {"status":"Render failed","error":"".join(err)[-800:]}; return
         dur,_ = probe(out)
         jobs[job_id] = {"status":"Done ✅","done":True,"file":out_name,
                         "duration":round(dur,2),"words":len(words),
@@ -902,6 +926,13 @@ def render(job_id, proj):
                         "voiceovers":len(vo_labels),"warnings":warnings}
     except Exception as e:
         jobs[job_id] = {"status":f"Error: {e}","error":str(e)}
+
+def render(job_id, proj):
+    if not RENDER_LOCK.acquire(blocking=False):
+        jobs[job_id]={"status":"Queued — another render is running…"}
+        RENDER_LOCK.acquire()
+    try: _render_inner(job_id, proj)
+    finally: RENDER_LOCK.release()
 
 @app.route("/health")
 def health(): return jsonify({"ok":True,"app":"ClipiT full"})
