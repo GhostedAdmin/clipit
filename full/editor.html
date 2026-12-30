@@ -95,6 +95,7 @@ input[type=range]{width:100%}label{font-size:13px;color:#bbb;display:block;margi
  <input type=range id=ttsRate min=-40 max=40 step=5 value=0>
  <div id=ttsOut style="color:#888;font-size:13px">Edge voices online, Piper offline fallback — generated voice lands in Voiceover above.</div></div>
 <div class=panel><b>Export for</b><div id=plats></div>
+<label>Quality <select id=quality><option value=fast selected>⚡ Fast 720p (recommended)</option><option value=hd>HD 1080p (slow)</option></select></label>
 <label><input type=checkbox id=faceReframe> 🎯 Face-aware reframe (keeps face centered, smooth pan)</label></div>
 <button id=export onclick=doExport()>Export MP4</button><p id=status></p><div id=result></div>
 <script>
@@ -272,7 +273,7 @@ async function genTts(){const text=$('ttsText').value.trim();if(!text)return ale
  $('ttsOut').textContent='Generated with '+j.engine+(j.edge_error?' (online voices unreachable here, used offline)':'')+' — it is in Voiceover above.'}
 async function doExport(){if(!clips.length)return alert('Add a clip first');
  const proj={clips,texts,stickers,platform:plat,filter,transition:trans,transition_dur:.5,
-  face_reframe:$('faceReframe').checked,
+  face_reframe:$('faceReframe').checked,quality:$('quality').value,
   music:musicTrack?{track:musicTrack,volume:+$('musVol').value,duck:$('duck').checked,
    fade_in:+$('fadeIn').value,fade_out:+$('fadeOut').value}:null,
   captions:$('caps').checked,caption_style:capStyle,
@@ -280,7 +281,7 @@ async function doExport(){if(!clips.length)return alert('Add a clip first');
   mute_original:$('muteOrig').checked,original_volume:+$('origVol').value,
   duck_music_under_vo:$('duckVo').checked,
   adjust:{brightness:+$('bright').value,contrast:+$('contrast').value,saturation:+$('sat').value}};
- $('status').textContent='Exporting…';
+ $('export').disabled=true;$('status').textContent='Exporting…';
  const j=await(await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(proj)})).json();
  poll(j.job)}
 async function poll(id){const j=await(await fetch('/status/'+id)).json();
@@ -288,6 +289,6 @@ async function poll(id){const j=await(await fetch('/status/'+id)).json();
  if(j.done)$('result').innerHTML=`<div class=panel><video controls src="/outputs/${j.file}"></video>
  ${(j.warnings||[]).map(x=>`<div style="color:#ffb300;font-size:13px">⚠️ ${x}</div>`).join('')}
  <a href="/outputs/${j.file}" download><button id=export>Download MP4 (${j.duration}s)</button></a></div>`;
- else if(!j.error)setTimeout(()=>poll(id),2000)}
+ else if(!j.error)setTimeout(()=>poll(id),1500); if(j.done||j.error)$('export').disabled=false}
 refresh();renderVo();loadLibrary();
 </script></body></html>
